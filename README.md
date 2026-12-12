@@ -1,5 +1,13 @@
 # E-Commerce Customer & Revenue Intelligence System
 
+## Public dashboard
+
+The public report analyzes the **UCI Online Retail** transaction export for a UK-based online retailer, covering December 2010 through December 2011. It reports gross sales, credits, net sales, sales invoices, identified customers, and monthly sales in GBP. The original data contains no product costs, so the report does not calculate profit.
+
+**Source** · Daqing Chen (2015), [Online Retail](https://doi.org/10.24432/C5BW33), UCI Machine Learning Repository, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [original CSV](https://archive.ics.uci.edu/static/public/352/data.csv) contains 541,909 transaction lines. The dashboard aggregates positive-price, nonzero-quantity lines, counts distinct invoice and nonblank customer IDs on sales lines, and subtracts credits and cancellations from gross sales. Line values are rounded to pennies before summing.
+
+Generated benchmark files in this repository are development fixtures. The public report and company catalog exclude the bundled fixtures. Uploaded company datasets have user-supplied provenance. The architecture and modeling notes below describe the broader project and its development workflows.
+
 ## 📊 Project Overview
 The **E-Commerce Customer & Revenue Intelligence System** is an end-to-end data analytics platform designed to transform raw e-commerce transactional data into actionable business insights. It provides deep visibility into revenue performance, customer segmentation (RFM), churn prediction, and future revenue forecasting.
 
