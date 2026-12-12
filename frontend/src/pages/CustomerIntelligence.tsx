@@ -60,7 +60,7 @@ interface CustomerIntelligenceProps {
 export const CustomerIntelligence: React.FC<CustomerIntelligenceProps> = ({ filters, companyId: propCompanyId }) => {
   const params = useParams<{ companyId?: string }>();
   const activeCompanyId = propCompanyId || params.companyId || 'company-1';
-  const { formatCurrency, getCurrencySymbol } = useCurrency();
+  const { formatCurrency } = useCurrency();
 
   const [kpis, setKpis] = useState<CustomerKpis | null>(null);
   const [segments, setSegments] = useState<CustomerSegmentItem[]>([]);

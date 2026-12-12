@@ -31,7 +31,7 @@ interface ForecastingProps {
 export const Forecasting: React.FC<ForecastingProps> = ({ companyId: propCompanyId }) => {
   const params = useParams<{ companyId?: string }>();
   const activeCompanyId = propCompanyId || params.companyId || 'company-1';
-  const { formatCurrency, getCurrencySymbol } = useCurrency();
+  const { formatCurrency } = useCurrency();
 
   const [horizon, setHorizon] = useState<number>(6);
   const [forecastData, setForecastData] = useState<ForecastResponse | null>(null);
