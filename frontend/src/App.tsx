@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation, useParams, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Link, useLocation, useParams, Navigate } from 'react-router-dom';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { HomePage } from './pages/HomePage';
@@ -59,6 +59,7 @@ const CompanyDashboardLayout: React.FC = () => {
   const { setCompanyBaseCurrency } = useCurrency();
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
   const [company, setCompany] = useState<CompanyMetadata | null>(null);
+  const [unavailableCompanyId, setUnavailableCompanyId] = useState<string | null>(null);
   const [filterOptions, setFilterOptions] = useState<FilterOptions | null>(null);
   const [filters, setFilters] = useState<FilterState>({
     datePreset: 'all',
@@ -72,14 +73,25 @@ const CompanyDashboardLayout: React.FC = () => {
 
   // Fetch company metadata and sync base currency
   useEffect(() => {
+    let active = true;
     fetchCompanyDetail(companyId)
       .then((c) => {
+        if (!active) return;
+        if (c.is_synthetic || c.dataset_source !== 'User Uploaded Dataset' || c.dataset_status !== 'READY') {
+          setUnavailableCompanyId(companyId);
+          return;
+        }
+        setUnavailableCompanyId(null);
         setCompany(c);
         if (c.base_currency) {
           setCompanyBaseCurrency(c.base_currency);
         }
       })
-      .catch((err) => console.error('Failed to load company detail:', err));
+      .catch((err) => {
+        if (active) setUnavailableCompanyId(companyId);
+        console.error('Failed to load company detail:', err);
+      });
+    return () => { active = false; };
   }, [companyId, setCompanyBaseCurrency]);
 
   // Load filter limits and options for active company
@@ -120,6 +132,16 @@ const CompanyDashboardLayout: React.FC = () => {
   };
 
   const meta = getPageMeta(location.pathname, company?.company_name);
+
+  if (unavailableCompanyId === companyId || company?.company_id !== companyId) {
+    const unavailable = unavailableCompanyId === companyId;
+    return (
+      <main className="mx-auto max-w-2xl px-6 py-16">
+        <h1 className="text-2xl font-semibold">{unavailable ? 'Company data unavailable' : 'Checking company dataset'}</h1>
+        {unavailable && <Link className="mt-4 inline-block text-blue-700 underline" to="/">View available datasets</Link>}
+      </main>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col antialiased">
