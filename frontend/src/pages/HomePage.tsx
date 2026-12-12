@@ -203,9 +203,9 @@ function SeriesChart({ title, monthly, format }: { title: string; monthly: Month
   );
 }
 
-function TrendAnalysis({ monthly, format, sales }: { monthly: MonthlySeries; format: (value: number) => string; sales: boolean }) {
+function TrendAnalysis({ monthly, format, sales, finalMonthComplete = false }: { monthly: MonthlySeries; format: (value: number) => string; sales: boolean; finalMonthComplete?: boolean }) {
   const highest = monthly.reduce((best, month) => month[1] > best[1] ? month : best);
-  const history = monthly.slice(0, -1).slice(-6);
+  const history = (finalMonthComplete ? monthly : monthly.slice(0, -1)).slice(-6);
   const baseline = history.reduce((total, [, value]) => total + value, 0) / history.length;
   const lastObserved = monthly[monthly.length - 1][0];
   const forecastMonth = new Date(lastObserved + '-01T00:00:00Z');
@@ -221,7 +221,7 @@ function TrendAnalysis({ monthly, format, sales }: { monthly: MonthlySeries; for
         <section className="rounded-xl border border-slate-700 bg-slate-900 p-4 sm:p-6" aria-label="Revenue forecast">
           <h3 className="font-semibold text-white">Historical forecast</h3>
           <p className="mt-2 text-xl font-semibold text-white">{format(baseline)}</p>
-          <p className="mt-1 text-sm text-slate-300">Baseline estimate for {monthLabel.format(forecastMonth)}. It uses the mean of the six complete months before the final partial month. This is a historical model estimate.</p>
+          <p className="mt-1 text-sm text-slate-300">Baseline estimate for {monthLabel.format(forecastMonth)}. It uses the mean of the last six complete months in the dataset. This is a historical model estimate.</p>
         </section>
       )}
     </div>
@@ -283,8 +283,54 @@ function AdditionalRetailDashboard({ retailer }: { retailer: 'olist' | 'apparel'
   );
 }
 
+const cdnow: { transactions: number; buyers: number; units: number; repeatBuyers: number; months: MonthlySeries } = {"transactions":69659,"buyers":23570,"units":167881,"repeatBuyers":11662,"months":[["1997-01",29906017],["1997-02",37959003],["1997-03",39315527],["1997-04",14282449],["1997-05",10793330],["1997-06",10839587],["1997-07",12207888],["1997-08",8836769],["1997-09",8194880],["1997-10",8978077],["1997-11",11544864],["1997-12",9557735],["1998-01",7675678],["1998-02",7709696],["1998-03",10897015],["1998-04",6623152],["1998-05",7098966],["1998-06",7610930]]};
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+function CdnowDashboard() {
+  const format = (value: number) => usd.format(value / 100);
+  const total = cdnow.months.reduce((sum, [, value]) => sum + value, 0);
+  const metrics = [
+    ['Cohort spending', format(total)],
+    ['Transactions', wholeNumber.format(cdnow.transactions)],
+    ['Customers', wholeNumber.format(cdnow.buyers)],
+    ['CDs purchased', wholeNumber.format(cdnow.units)],
+    ['Repeat buyers', wholeNumber.format(cdnow.repeatBuyers)],
+  ];
+
+  return (
+    <section className="space-y-5 py-6" aria-labelledby="cdnow-title">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold text-sky-300">CDNOW Master Data Set</p>
+          <h2 id="cdnow-title" className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">CDNOW</h2>
+          <p className="mt-1 text-sm text-slate-300">January 1997 to June 1998 · First-quarter 1997 customer cohort · USD</p>
+        </div>
+        <a className="rounded-md border border-slate-600 px-4 py-2 text-sm font-semibold text-sky-200 hover:bg-slate-800" href="https://www.brucehardie.com/notes/026/">View source dataset</a>
+      </div>
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {metrics.map(([label, value]) => (
+          <div key={label} className="rounded-xl border border-slate-700 bg-slate-900 p-4">
+            <dt className="text-sm text-slate-300">{label}</dt>
+            <dd className="mt-2 text-2xl font-semibold tracking-tight text-white tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <TrendAnalysis monthly={cdnow.months} format={format} sales finalMonthComplete />
+      <SeriesChart title="Monthly cohort spending" monthly={cdnow.months} format={format} />
+      <details className="rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm text-slate-300 sm:p-5">
+        <summary className="cursor-pointer font-semibold text-white">Data source and metric definitions</summary>
+        <div className="mt-3 space-y-2">
+          <p>Fader and Hardie, Forecasting Repeat Sales at CDNOW (2001). The dataset follows customers who first bought from CDNOW during the first quarter of 1997. Totals cover this cohort only.</p>
+          <p>Spending sums the recorded dollar value of each transaction. CDs purchased sum recorded quantities. Repeat buyers have more than one transaction in the observation period. The report publishes aggregate statistics.</p>
+        </div>
+      </details>
+    </section>
+  );
+}
+
 const publicRetailers = [
   { id: 'uk', name: 'UK Online Retailer', coverage: 'United Kingdom · Sales in GBP' },
+  { id: 'cdnow', name: 'CDNOW', coverage: 'United States · Cohort spending in USD' },
   { id: 'olist', name: 'Olist Marketplace', coverage: 'Brazil · Sales in BRL' },
   { id: 'apparel', name: 'Maternity Apparel Retailer', coverage: 'Anonymized retailer · Clickstream' },
 ] as const;
@@ -434,7 +480,7 @@ export const HomePage: React.FC = () => {
         <div id="public-retail" className="scroll-mt-6 pt-8">
           <fieldset>
             <legend className="mb-3 text-sm font-semibold text-slate-300">Choose a public retailer</legend>
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
               {publicRetailers.map(({ id, name, coverage }) => (
                 <button type="button" key={id} aria-pressed={publicRetailer === id} onClick={() => setPublicRetailer(id)}
                   className={`rounded-xl border p-4 text-left focus-visible:outline-2 focus-visible:outline-sky-400 ${publicRetailer === id ? 'border-sky-400 bg-sky-950' : 'border-slate-700 bg-slate-900 hover:border-slate-400'}`}>
@@ -444,7 +490,7 @@ export const HomePage: React.FC = () => {
               ))}
             </div>
           </fieldset>
-          {publicRetailer === 'uk' ? onlineRetail && <PublicRetailDashboard summary={onlineRetail} /> : <AdditionalRetailDashboard retailer={publicRetailer} />}
+          {publicRetailer === 'uk' ? onlineRetail && <PublicRetailDashboard summary={onlineRetail} /> : publicRetailer === 'cdnow' ? <CdnowDashboard /> : <AdditionalRetailDashboard retailer={publicRetailer} />}
         </div>
 
         <section id="companies" className="scroll-mt-6 border-t border-slate-800 py-8" aria-labelledby="companies-title">
