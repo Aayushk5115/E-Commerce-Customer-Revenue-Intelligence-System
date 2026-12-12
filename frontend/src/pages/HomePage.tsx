@@ -107,18 +107,37 @@ const onlineRetail: RetailSummary | null = {
     }
   ]
 };
-const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
+// ECB reference rates on 11 December 2026, expressed as units per euro.
+const referenceRates = { EUR: 1, INR: 100.004, USD: 1.082, GBP: 0.83505, BRL: 6.2078 };
+type ReportCurrency = keyof typeof referenceRates;
+type DisplayCurrency = ReportCurrency | 'original';
+const currencyLabels: Record<ReportCurrency, string> = {
+  EUR: 'Euro', INR: 'Indian rupee', USD: 'US dollar', GBP: 'British pound', BRL: 'Brazilian real',
+};
+const currencyLocales: Record<ReportCurrency, string> = {
+  EUR: 'en-IE', INR: 'en-IN', USD: 'en-US', GBP: 'en-GB', BRL: 'pt-BR',
+};
+
+function moneyFormatter(source: ReportCurrency, preference: DisplayCurrency) {
+  const target = preference === 'original' ? source : preference;
+  const formatter = new Intl.NumberFormat(currencyLocales[target], {
+    style: 'currency', currency: target,
+  });
+  const rate = referenceRates[target] / referenceRates[source];
+  return (minorUnits: number) => formatter.format(minorUnits / 100 * rate);
+}
 const wholeNumber = new Intl.NumberFormat('en-GB');
 const monthLabel = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-function PublicRetailDashboard({ summary }: { summary: RetailSummary }) {
+function PublicRetailDashboard({ summary, displayCurrency }: { summary: RetailSummary; displayCurrency: DisplayCurrency }) {
+  const format = moneyFormatter('GBP', displayCurrency);
   const sales = summary.months.reduce((total, month) => total + month.sales, 0);
   const credits = summary.months.reduce((total, month) => total + month.credits, 0);
   const maximumSales = Math.max(1, ...summary.months.map((month) => month.sales));
   const metrics = [
-    { label: 'Gross sales', value: pounds.format(sales / 100) },
-    { label: 'Credits and cancellations', value: pounds.format(credits / 100) },
-    { label: 'Net sales', value: pounds.format((sales - credits) / 100) },
+    { label: 'Gross sales', value: format(sales) },
+    { label: 'Credits and cancellations', value: format(credits) },
+    { label: 'Net sales', value: format(sales - credits) },
     { label: 'Sales invoices', value: wholeNumber.format(summary.orders) },
     { label: 'Identified customers', value: wholeNumber.format(summary.customers) },
   ];
@@ -129,7 +148,7 @@ function PublicRetailDashboard({ summary }: { summary: RetailSummary }) {
         <div>
           <p className="text-sm font-semibold text-sky-300">UCI Machine Learning Repository</p>
           <h2 id="retail-title" className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">UK Online Retailer</h2>
-          <p className="mt-1 text-sm text-slate-300">{summary.from} to {summary.through} · {wholeNumber.format(summary.sourceRows)} source rows · GBP</p>
+          <p className="mt-1 text-sm text-slate-300">{summary.from} to {summary.through} · {wholeNumber.format(summary.sourceRows)} source rows · Source currency GBP</p>
         </div>
         <a className="rounded-md border border-slate-600 px-4 py-2 text-sm font-semibold text-sky-200 hover:bg-slate-800" href="https://doi.org/10.24432/C5BW33">View source dataset</a>
       </div>
@@ -141,7 +160,7 @@ function PublicRetailDashboard({ summary }: { summary: RetailSummary }) {
           </div>
         ))}
       </dl>
-      <TrendAnalysis monthly={summary.months.map(({ month, sales }) => [month, sales])} format={(value) => pounds.format(value / 100)} sales />
+      <TrendAnalysis monthly={summary.months.map(({ month, sales }) => [month, sales])} format={format} sales />
       <div className="rounded-xl border border-slate-700 bg-slate-900 p-4 sm:p-6">
         <h3 className="text-lg font-semibold text-white">Monthly gross sales</h3>
         <p className="mt-1 text-sm text-slate-300">December 2011 covers only the first nine days.</p>
@@ -152,7 +171,7 @@ function PublicRetailDashboard({ summary }: { summary: RetailSummary }) {
               <div className="h-2 rounded-full bg-slate-800" aria-hidden="true">
                 <div className="h-2 rounded-full bg-sky-400" style={{ width: `${monthlySales / maximumSales * 100}%` }} />
               </div>
-              <span className="min-w-24 text-right font-medium text-white tabular-nums">{pounds.format(monthlySales / 100)}</span>
+              <span className="min-w-24 text-right font-medium text-white tabular-nums">{format(monthlySales)}</span>
             </li>
           ))}
         </ul>
@@ -176,8 +195,6 @@ const additionalRetailers: {
   olist: { from: string; through: string; sourceOrders: number; deliveredOrders: number; buyers: number; deliveredItems: number; months: MonthlySeries };
   apparel: { clicks: number; sessions: number; clothingModels: number; months: MonthlySeries };
 } = {"olist":{"from":"2016-09-15","through":"2018-08-29","sourceOrders":99441,"deliveredOrders":96478,"buyers":93358,"deliveredItems":110197,"months":[["2016-09",13497],["2016-10",4032511],["2016-12",1090],["2017-01",11179836],["2017-02",23422340],["2017-03",35919885],["2017-04",34066968],["2017-05",48933825],["2017-06",42192337],["2017-07",48160452],["2017-08",55469970],["2017-09",60739967],["2017-10",64824765],["2017-11",98776537],["2017-12",72603319],["2018-01",92464500],["2018-02",82643713],["2018-03",95335625],["2018-04",97353409],["2018-05",97754469],["2018-06",85607786],["2018-07",86795346],["2018-08",83857664]]},"apparel":{"clicks":165474,"sessions":24026,"clothingModels":217,"months":[["2008-04",48199],["2008-05",35654],["2008-06",32242],["2008-07",35231],["2008-08",14148]]}};
-
-const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 function formatMonth(month: string) {
   return monthLabel.format(new Date(month + '-01T00:00:00Z'));
@@ -228,11 +245,11 @@ function TrendAnalysis({ monthly, format, sales, finalMonthComplete = false }: {
   );
 }
 
-function AdditionalRetailDashboard({ retailer }: { retailer: 'olist' | 'apparel' }) {
+function AdditionalRetailDashboard({ retailer, displayCurrency }: { retailer: 'olist' | 'apparel'; displayCurrency: DisplayCurrency }) {
   const isOlist = retailer === 'olist';
   const { olist, apparel } = additionalRetailers;
   const monthly = isOlist ? olist.months : apparel.months;
-  const format = isOlist ? (value: number) => reais.format(value / 100) : (value: number) => wholeNumber.format(value);
+  const format = isOlist ? moneyFormatter('BRL', displayCurrency) : (value: number) => wholeNumber.format(value);
   const title = isOlist ? 'Olist Marketplace' : 'Online Maternity Apparel Retailer';
   const sourceUrl = isOlist ? 'https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce' : 'https://doi.org/10.24432/C5QK7X';
   const metrics = isOlist ? [
@@ -253,7 +270,7 @@ function AdditionalRetailDashboard({ retailer }: { retailer: 'olist' | 'apparel'
         <div>
           <p className="text-sm font-semibold text-sky-300">{isOlist ? 'Brazilian E-Commerce Public Dataset by Olist' : 'UCI Machine Learning Repository · Anonymized retailer'}</p>
           <h2 id="additional-retailer-title" className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">{title}</h2>
-          <p className="mt-1 text-sm text-slate-300">{isOlist ? `${olist.from} to ${olist.through} · ${wholeNumber.format(olist.sourceOrders)} source orders · BRL` : 'April to August 2008 · Clickstream activity'}</p>
+          <p className="mt-1 text-sm text-slate-300">{isOlist ? `${olist.from} to ${olist.through} · ${wholeNumber.format(olist.sourceOrders)} source orders · Source currency BRL` : 'April to August 2008 · Clickstream activity'}</p>
         </div>
         <a className="rounded-md border border-slate-600 px-4 py-2 text-sm font-semibold text-sky-200 hover:bg-slate-800" href={sourceUrl}>View source dataset</a>
       </div>
@@ -284,10 +301,8 @@ function AdditionalRetailDashboard({ retailer }: { retailer: 'olist' | 'apparel'
 }
 
 const cdnow: { transactions: number; buyers: number; units: number; repeatBuyers: number; months: MonthlySeries } = {"transactions":69659,"buyers":23570,"units":167881,"repeatBuyers":11662,"months":[["1997-01",29906017],["1997-02",37959003],["1997-03",39315527],["1997-04",14282449],["1997-05",10793330],["1997-06",10839587],["1997-07",12207888],["1997-08",8836769],["1997-09",8194880],["1997-10",8978077],["1997-11",11544864],["1997-12",9557735],["1998-01",7675678],["1998-02",7709696],["1998-03",10897015],["1998-04",6623152],["1998-05",7098966],["1998-06",7610930]]};
-const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-
-function CdnowDashboard() {
-  const format = (value: number) => usd.format(value / 100);
+function CdnowDashboard({ displayCurrency }: { displayCurrency: DisplayCurrency }) {
+  const format = moneyFormatter('USD', displayCurrency);
   const total = cdnow.months.reduce((sum, [, value]) => sum + value, 0);
   const metrics = [
     ['Cohort spending', format(total)],
@@ -303,7 +318,7 @@ function CdnowDashboard() {
         <div>
           <p className="text-sm font-semibold text-sky-300">CDNOW Master Data Set</p>
           <h2 id="cdnow-title" className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">CDNOW</h2>
-          <p className="mt-1 text-sm text-slate-300">January 1997 to June 1998 · First-quarter 1997 customer cohort · USD</p>
+          <p className="mt-1 text-sm text-slate-300">January 1997 to June 1998 · First-quarter 1997 customer cohort · Source currency USD</p>
         </div>
         <a className="rounded-md border border-slate-600 px-4 py-2 text-sm font-semibold text-sky-200 hover:bg-slate-800" href="https://www.brucehardie.com/notes/026/">View source dataset</a>
       </div>
@@ -338,6 +353,7 @@ const publicRetailers = [
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const [publicRetailer, setPublicRetailer] = useState<(typeof publicRetailers)[number]['id']>('uk');
+  const [displayCurrency, setDisplayCurrency] = useState<DisplayCurrency>('original');
   const [companies, setCompanies] = useState<CompanyMetadata[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -490,7 +506,30 @@ export const HomePage: React.FC = () => {
               ))}
             </div>
           </fieldset>
-          {publicRetailer === 'uk' ? onlineRetail && <PublicRetailDashboard summary={onlineRetail} /> : publicRetailer === 'cdnow' ? <CdnowDashboard /> : <AdditionalRetailDashboard retailer={publicRetailer} />}
+          {publicRetailer !== 'apparel' && (
+            <div className="mt-4 flex flex-wrap items-end gap-x-4 gap-y-2">
+              <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-200">
+                Display currency
+                <select className="rounded-md border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"
+                  value={displayCurrency} onChange={(event) => setDisplayCurrency(event.target.value as DisplayCurrency)}>
+                  <option value="original">Original currency</option>
+                  {(Object.keys(currencyLabels) as ReportCurrency[]).map((currency) => (
+                    <option key={currency} value={currency}>{currency} · {currencyLabels[currency]}</option>
+                  ))}
+                </select>
+              </label>
+              {displayCurrency !== 'original' && (
+                <p className="pb-2 text-xs text-slate-300">
+                  Display rates from <a className="text-sky-300 underline" href="https://www.ecb.europa.eu/stats/exchange/eurofxref/shared/pdf/2026/12/20261211.pdf">ECB reference rates, 11 Dec 2026</a>. Historical amounts use this single rate for comparison.
+                </p>
+              )}
+            </div>
+          )}
+          {publicRetailer === 'uk'
+            ? onlineRetail && <PublicRetailDashboard summary={onlineRetail} displayCurrency={displayCurrency} />
+            : publicRetailer === 'cdnow'
+              ? <CdnowDashboard displayCurrency={displayCurrency} />
+              : <AdditionalRetailDashboard retailer={publicRetailer} displayCurrency={displayCurrency} />}
         </div>
 
         <section id="companies" className="scroll-mt-6 border-t border-slate-800 py-8" aria-labelledby="companies-title">
