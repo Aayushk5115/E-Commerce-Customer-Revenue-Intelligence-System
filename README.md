@@ -8,6 +8,14 @@ The public report analyzes the **UCI Online Retail** transaction export for a UK
 
 Generated benchmark files in this repository are development fixtures. The public report and company catalog exclude the bundled fixtures. Uploaded company datasets have user-supplied provenance. The architecture and modeling notes below describe the broader project and its development workflows.
 
+The public retailer selector also includes **Olist Marketplace**, with delivered merchandise sales in BRL, and an **anonymized maternity apparel retailer**, with observed browsing activity. Olist figures sum item prices on delivered orders, excluding freight. The maternity retailer data supports clicks and sessions. It does not contain transactions.
+
+- [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Aggregate statistics are presented in this non-commercial portfolio.
+- [Clickstream Data for Online Shopping](https://doi.org/10.24432/C5QK7X), UCI Machine Learning Repository, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Reproduce the two new reports by downloading the original archives and running `python scripts/summarize_public_retailers.py olist.zip clickstream.zip`.
+
+The public sales reports include historical baseline forecasts using the mean of the six complete months before each dataset's last partial month. Forecasts are estimates based on historical observations.
+
 ## 📊 Project Overview
 The **E-Commerce Customer & Revenue Intelligence System** is an end-to-end data analytics platform designed to transform raw e-commerce transactional data into actionable business insights. It provides deep visibility into revenue performance, customer segmentation (RFM), churn prediction, and future revenue forecasting.
 
