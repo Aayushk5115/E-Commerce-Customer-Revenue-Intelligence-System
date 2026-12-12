@@ -124,7 +124,7 @@ function PublicRetailDashboard({ summary }: { summary: RetailSummary }) {
   ];
 
   return (
-    <section id="public-retail" className="scroll-mt-24 space-y-5 py-8" aria-labelledby="retail-title">
+    <section className="space-y-5 py-6" aria-labelledby="retail-title">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-semibold text-sky-300">UCI Machine Learning Repository</p>
@@ -141,6 +141,7 @@ function PublicRetailDashboard({ summary }: { summary: RetailSummary }) {
           </div>
         ))}
       </dl>
+      <TrendAnalysis monthly={summary.months.map(({ month, sales }) => [month, sales])} format={(value) => pounds.format(value / 100)} sales />
       <div className="rounded-xl border border-slate-700 bg-slate-900 p-4 sm:p-6">
         <h3 className="text-lg font-semibold text-white">Monthly gross sales</h3>
         <p className="mt-1 text-sm text-slate-300">December 2011 covers only the first nine days.</p>
@@ -169,8 +170,128 @@ function PublicRetailDashboard({ summary }: { summary: RetailSummary }) {
   );
 }
 
+type MonthlySeries = [month: string, value: number][];
+
+const additionalRetailers: {
+  olist: { from: string; through: string; sourceOrders: number; deliveredOrders: number; buyers: number; deliveredItems: number; months: MonthlySeries };
+  apparel: { clicks: number; sessions: number; clothingModels: number; months: MonthlySeries };
+} = {"olist":{"from":"2016-09-15","through":"2018-08-29","sourceOrders":99441,"deliveredOrders":96478,"buyers":93358,"deliveredItems":110197,"months":[["2016-09",13497],["2016-10",4032511],["2016-12",1090],["2017-01",11179836],["2017-02",23422340],["2017-03",35919885],["2017-04",34066968],["2017-05",48933825],["2017-06",42192337],["2017-07",48160452],["2017-08",55469970],["2017-09",60739967],["2017-10",64824765],["2017-11",98776537],["2017-12",72603319],["2018-01",92464500],["2018-02",82643713],["2018-03",95335625],["2018-04",97353409],["2018-05",97754469],["2018-06",85607786],["2018-07",86795346],["2018-08",83857664]]},"apparel":{"clicks":165474,"sessions":24026,"clothingModels":217,"months":[["2008-04",48199],["2008-05",35654],["2008-06",32242],["2008-07",35231],["2008-08",14148]]}};
+
+const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+function formatMonth(month: string) {
+  return monthLabel.format(new Date(month + '-01T00:00:00Z'));
+}
+
+function SeriesChart({ title, monthly, format }: { title: string; monthly: MonthlySeries; format: (value: number) => string }) {
+  const maximum = Math.max(1, ...monthly.map(([, value]) => value));
+  return (
+    <div className="rounded-xl border border-slate-700 bg-slate-900 p-4 sm:p-6">
+      <h3 className="text-lg font-semibold text-white">{title}</h3>
+      <ul className="mt-5 space-y-3" aria-label={title}>
+        {monthly.map(([month, value]) => (
+          <li key={month} className="grid grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-3 text-sm">
+            <time dateTime={month} className="text-slate-300">{formatMonth(month)}</time>
+            <div className="h-2 rounded-full bg-slate-800" aria-hidden="true">
+              <div className="h-2 rounded-full bg-sky-400" style={{ width: `${value / maximum * 100}%` }} />
+            </div>
+            <span className="text-right font-medium text-white tabular-nums">{format(value)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function TrendAnalysis({ monthly, format, sales }: { monthly: MonthlySeries; format: (value: number) => string; sales: boolean }) {
+  const highest = monthly.reduce((best, month) => month[1] > best[1] ? month : best);
+  const history = monthly.slice(0, -1).slice(-6);
+  const baseline = history.reduce((total, [, value]) => total + value, 0) / history.length;
+  const lastObserved = monthly[monthly.length - 1][0];
+  const forecastMonth = new Date(lastObserved + '-01T00:00:00Z');
+  forecastMonth.setUTCMonth(forecastMonth.getUTCMonth() + 1);
+  return (
+    <div className={`grid gap-4 ${sales ? 'md:grid-cols-2' : ''}`}>
+      <section className="rounded-xl border border-slate-700 bg-slate-900 p-4 sm:p-6" aria-label="Data insights">
+        <h3 className="font-semibold text-white">Data insights</h3>
+        <p className="mt-2 text-sm text-slate-300">The highest recorded month was <strong className="text-white">{formatMonth(highest[0])}</strong> at <strong className="text-white">{format(highest[1])}</strong>.</p>
+        <p className="mt-2 text-sm text-slate-300">{sales ? 'The chart shows recorded sales during the source period.' : 'These observations describe browsing activity.'}</p>
+      </section>
+      {sales && (
+        <section className="rounded-xl border border-slate-700 bg-slate-900 p-4 sm:p-6" aria-label="Revenue forecast">
+          <h3 className="font-semibold text-white">Historical forecast</h3>
+          <p className="mt-2 text-xl font-semibold text-white">{format(baseline)}</p>
+          <p className="mt-1 text-sm text-slate-300">Baseline estimate for {monthLabel.format(forecastMonth)}. It uses the mean of the six complete months before the final partial month. This is a historical model estimate.</p>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function AdditionalRetailDashboard({ retailer }: { retailer: 'olist' | 'apparel' }) {
+  const isOlist = retailer === 'olist';
+  const { olist, apparel } = additionalRetailers;
+  const monthly = isOlist ? olist.months : apparel.months;
+  const format = isOlist ? (value: number) => reais.format(value / 100) : (value: number) => wholeNumber.format(value);
+  const title = isOlist ? 'Olist Marketplace' : 'Online Maternity Apparel Retailer';
+  const sourceUrl = isOlist ? 'https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce' : 'https://doi.org/10.24432/C5QK7X';
+  const metrics = isOlist ? [
+    ['Merchandise sales', format(monthly.reduce((total, [, value]) => total + value, 0))],
+    ['Delivered orders', wholeNumber.format(olist.deliveredOrders)],
+    ['Unique buyers', wholeNumber.format(olist.buyers)],
+    ['Delivered line items', wholeNumber.format(olist.deliveredItems)],
+  ] : [
+    ['Recorded clicks', wholeNumber.format(apparel.clicks)],
+    ['Unique sessions', wholeNumber.format(apparel.sessions)],
+    ['Clothing models viewed', wholeNumber.format(apparel.clothingModels)],
+    ['Clicks per session', (apparel.clicks / apparel.sessions).toFixed(2)],
+  ];
+
+  return (
+    <section className="space-y-5 py-6" aria-labelledby="additional-retailer-title">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold text-sky-300">{isOlist ? 'Brazilian E-Commerce Public Dataset by Olist' : 'UCI Machine Learning Repository · Anonymized retailer'}</p>
+          <h2 id="additional-retailer-title" className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">{title}</h2>
+          <p className="mt-1 text-sm text-slate-300">{isOlist ? `${olist.from} to ${olist.through} · ${wholeNumber.format(olist.sourceOrders)} source orders · BRL` : 'April to August 2008 · Clickstream activity'}</p>
+        </div>
+        <a className="rounded-md border border-slate-600 px-4 py-2 text-sm font-semibold text-sky-200 hover:bg-slate-800" href={sourceUrl}>View source dataset</a>
+      </div>
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {metrics.map(([label, value], index) => (
+          <div key={label} className={index === 0 ? 'rounded-xl border border-sky-600 bg-sky-950 p-4' : 'rounded-xl border border-slate-700 bg-slate-900 p-4'}>
+            <dt className="text-sm text-slate-300">{label}</dt>
+            <dd className="mt-2 text-2xl font-semibold tracking-tight text-white tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <TrendAnalysis monthly={monthly} format={format} sales={isOlist} />
+      <SeriesChart title={isOlist ? 'Monthly merchandise sales' : 'Monthly recorded clicks'} monthly={monthly} format={format} />
+      <details className="rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm text-slate-300 sm:p-5">
+        <summary className="cursor-pointer font-semibold text-white">Data source and metric definitions</summary>
+        <div className="mt-3 space-y-2">
+          {isOlist ? <>
+            <p>Olist, Brazilian E-Commerce Public Dataset, Kaggle. The dashboard publishes aggregate statistics for this non-commercial portfolio. <a className="text-sky-300 underline" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>.</p>
+            <p>Merchandise sales sum item prices on delivered orders by purchase month. The figures exclude freight and do not measure platform fees, refunds, or profit. Buyer counts use distinct customer_unique_id values among those orders. The chart omits months with no included orders.</p>
+          </> : <>
+            <p>Clickstream Data for Online Shopping (2019), UCI Machine Learning Repository. <a className="text-sky-300 underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+            <p>Each source row counts as one recorded click. Sessions and clothing models count distinct source IDs. Clicks per session divides total clicks by distinct sessions. Orders, conversion, revenue, and profit are unavailable.</p>
+          </>}
+        </div>
+      </details>
+    </section>
+  );
+}
+
+const publicRetailers = [
+  { id: 'uk', name: 'UK Online Retailer', coverage: 'United Kingdom · Sales in GBP' },
+  { id: 'olist', name: 'Olist Marketplace', coverage: 'Brazil · Sales in BRL' },
+  { id: 'apparel', name: 'Maternity Apparel Retailer', coverage: 'Anonymized retailer · Clickstream' },
+] as const;
+
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
+  const [publicRetailer, setPublicRetailer] = useState<(typeof publicRetailers)[number]['id']>('uk');
   const [companies, setCompanies] = useState<CompanyMetadata[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -310,7 +431,21 @@ export const HomePage: React.FC = () => {
           </div>
         </section>
 
-        {onlineRetail && <PublicRetailDashboard summary={onlineRetail} />}
+        <div id="public-retail" className="scroll-mt-6 pt-8">
+          <fieldset>
+            <legend className="mb-3 text-sm font-semibold text-slate-300">Choose a public retailer</legend>
+            <div className="grid gap-3 md:grid-cols-3">
+              {publicRetailers.map(({ id, name, coverage }) => (
+                <button type="button" key={id} aria-pressed={publicRetailer === id} onClick={() => setPublicRetailer(id)}
+                  className={`rounded-xl border p-4 text-left focus-visible:outline-2 focus-visible:outline-sky-400 ${publicRetailer === id ? 'border-sky-400 bg-sky-950' : 'border-slate-700 bg-slate-900 hover:border-slate-400'}`}>
+                  <span className="block font-semibold text-white">{name}</span>
+                  <span className="mt-1 block text-sm text-slate-300">{coverage}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          {publicRetailer === 'uk' ? onlineRetail && <PublicRetailDashboard summary={onlineRetail} /> : <AdditionalRetailDashboard retailer={publicRetailer} />}
+        </div>
 
         <section id="companies" className="scroll-mt-6 border-t border-slate-800 py-8" aria-labelledby="companies-title">
           <div className="mb-5 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
