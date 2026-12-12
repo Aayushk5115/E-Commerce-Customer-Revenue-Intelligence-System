@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Query, HTTPException, Path, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from typing import Optional, List, Dict, Any
 import os
 import sys
@@ -10,7 +11,7 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-from analytics_engine import manager, engine
+from analytics_engine import manager, UnknownCompanyError
 from data_normalizer import read_dataset_file, validate_dataset, detect_column_mapping
 
 app = FastAPI(
@@ -18,6 +19,11 @@ app = FastAPI(
     description="Multi-tenant, high-performance analytics API powering executive overview, customer RFM/churn intelligence, product analytics, ARIMA forecasting, marketing ROAS/CAC, and dynamic business insights across multiple enterprise companies.",
     version="3.1.0"
 )
+
+@app.exception_handler(UnknownCompanyError)
+async def unknown_company(request, error):
+    return JSONResponse(status_code=404, content={"detail": str(error)})
+
 
 # Enable CORS for frontend
 app.add_middleware(
