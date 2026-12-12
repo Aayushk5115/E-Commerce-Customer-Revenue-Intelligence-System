@@ -55,7 +55,7 @@ export const ProductIntelligence: React.FC<ProductIntelligenceProps> = ({
 }) => {
   const params = useParams<{ companyId?: string }>();
   const activeCompanyId = propCompanyId || params.companyId || 'company-1';
-  const { formatCurrency, getCurrencySymbol } = useCurrency();
+  const { formatCurrency } = useCurrency();
 
   const [kpis, setKpis] = useState<ProductKpis | null>(null);
   const [perf, setPerf] = useState<ProductPerformance | null>(null);

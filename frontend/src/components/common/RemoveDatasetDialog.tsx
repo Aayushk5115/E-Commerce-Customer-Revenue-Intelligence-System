@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Trash2, X, Loader2, ShieldAlert } from 'lucide-react';
+import { Trash2, X, Loader2, ShieldAlert } from 'lucide-react';
 import { deleteCompanyDataset } from '../../services/api';
 import type { CompanyMetadata } from '../../types';
 

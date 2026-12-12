@@ -9,16 +9,10 @@ import {
   ArrowRight,
   ArrowLeft,
   Building2,
-  Database,
   RefreshCw,
-  Sparkles,
-  Layers,
   Coins,
   Trash2,
   FileText,
-  ShieldCheck,
-  AlertCircle,
-  HelpCircle,
 } from 'lucide-react';
 import { previewDatasetFile, createCompanyWithDataset, uploadCompanyDataset } from '../../services/api';
 import type { DatasetPreviewResponse, CompanyMetadata } from '../../types';
@@ -46,7 +40,7 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
   const [companyName, setCompanyName] = useState<string>(targetCompany?.company_name || '');
   const [companySlug, setCompanySlug] = useState<string>(targetCompany?.company_slug || '');
   const [industry, setIndustry] = useState<string>(targetCompany?.industry || 'E-Commerce');
-  const [baseCurrency, setBaseCurrency] = useState<'INR' | 'USD'>(targetCompany?.base_currency || 'INR');
+  const [baseCurrency, setBaseCurrency] = useState<NonNullable<CompanyMetadata['base_currency']>>(targetCompany?.base_currency || 'INR');
   const [logoBadge, setLogoBadge] = useState<string>(targetCompany?.logo_badge || '🏢');
   const [description, setDescription] = useState<string>(targetCompany?.description || '');
 

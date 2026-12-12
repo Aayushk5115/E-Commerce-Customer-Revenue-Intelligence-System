@@ -37,7 +37,7 @@ interface MarketingAnalyticsProps {
 export const MarketingAnalytics: React.FC<MarketingAnalyticsProps> = ({ companyId: propCompanyId }) => {
   const params = useParams<{ companyId?: string }>();
   const activeCompanyId = propCompanyId || params.companyId || 'company-1';
-  const { formatCurrency, getCurrencySymbol } = useCurrency();
+  const { formatCurrency } = useCurrency();
 
   const [data, setData] = useState<MarketingResponse | null>(null);
   const [searchValue, setSearchValue] = useState<string>('');

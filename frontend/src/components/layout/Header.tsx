@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Menu, RefreshCw, Filter, Clock, ArrowLeft, Table, Trash2, UploadCloud, Database, Info } from 'lucide-react';
+import { Menu, RefreshCw, Filter, Clock, ArrowLeft, Table, Trash2, UploadCloud, Info } from 'lucide-react';
 import { CompanySwitcher } from '../common/CompanySwitcher';
 import { CurrencySelector } from '../common/CurrencySelector';
 import { ViewDatasetModal } from '../common/ViewDatasetModal';

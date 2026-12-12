@@ -67,7 +67,7 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
 }) => {
   const params = useParams<{ companyId?: string }>();
   const activeCompanyId = propCompanyId || params.companyId || 'company-1';
-  const { formatCurrency, getCurrencySymbol } = useCurrency();
+  const { formatCurrency } = useCurrency();
 
   const [companyMeta, setCompanyMeta] = useState<CompanyMetadata | null>(null);
   const [isDataSourceOpen, setIsDataSourceOpen] = useState<boolean>(false);

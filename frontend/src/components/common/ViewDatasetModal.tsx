@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
-  Download,
   FileSpreadsheet,
   AlertCircle
 } from 'lucide-react';

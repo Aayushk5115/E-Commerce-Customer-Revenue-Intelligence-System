@@ -3,13 +3,8 @@ import {
   ShieldCheck,
   X,
   Database,
-  ExternalLink,
-  Calendar,
-  Layers,
-  Coins,
   CheckCircle2,
   AlertCircle,
-  FileSpreadsheet,
   Info,
 } from 'lucide-react';
 import type { CompanyMetadata } from '../../types';

@@ -2,9 +2,42 @@ import pytest
 import io
 import pandas as pd
 from fastapi.testclient import TestClient
-from backend.main import app
+from backend.main import app, manager
 
 client = TestClient(app)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def isolated_company_uploads(tmp_path_factory):
+    storage = tmp_path_factory.mktemp("companies")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(manager, "companies_file", str(storage / "companies.json"))
+        patch.setattr(manager, "companies_data_dir", str(storage / "datasets"))
+        patch.setattr(manager, "companies_meta", {})
+        patch.setattr(manager, "engines", {})
+        for slug, months in (("report-fixture", 8), ("isolation-fixture", 1)):
+            lines = ["order_id,customer_id,order_date,product_name,category,quantity,total_amount,shipping_state"]
+            for month in range(1, months + 1):
+                lines.append(f"{100+month},501,2025-{month:02d}-10,Running Shoes,Footwear,1,120.00,TX")
+                lines.append(f"{200+month},502,2025-{month:02d}-11,Yoga Mat,Fitness,2,45.00,CA")
+            response = client.post(
+                "/api/companies/create-with-dataset",
+                data={"company_name": slug, "company_slug": slug, "industry": "Test Retail"},
+                files={"file": ("transactions.csv", "\n".join(lines).encode(), "text/csv")},
+            )
+            assert response.status_code == 200, response.text
+        yield
+
+
+def test_retired_and_unknown_companies_are_unavailable():
+    for company in ("google-merchandise-store", "synthetic-benchmark-retail", "unknown"):
+        assert client.get(f"/api/companies/{company}/kpis").status_code == 404
+
+
+@pytest.fixture(autouse=True)
+def restore_company_registry(monkeypatch):
+    monkeypatch.setattr(manager, "companies_meta", manager.companies_meta.copy())
+    monkeypatch.setattr(manager, "engines", manager.engines.copy())
 
 def test_read_root():
     response = client.get("/")
@@ -133,25 +166,13 @@ def test_create_company_with_dataset():
     assert kpi_res.status_code == 200
     assert kpi_res.json()["total_orders"] == 2
 
-    # Clean up test company metadata
-    import shutil, os, json
-    from backend.analytics_engine import manager
-    if "test-activewear" in manager.companies_meta:
-        del manager.companies_meta["test-activewear"]
-        if "test-activewear" in manager.engines:
-            del manager.engines["test-activewear"]
-        with open(manager.companies_file, "w", encoding="utf-8") as f:
-            json.dump(list(manager.companies_meta.values()), f, indent=2)
-    test_dir = os.path.join(manager.companies_data_dir, "test-activewear")
-    if os.path.exists(test_dir):
-        shutil.rmtree(test_dir, ignore_errors=True)
 
 def test_get_companies():
     response = client.get("/api/companies")
     assert response.status_code == 200
     data = response.json()
     assert isinstance(data, list)
-    assert len(data) >= 5
+    assert {item['company_id'] for item in data} == {'report-fixture', 'isolation-fixture'}
     for c in data:
         assert "company_id" in c
         assert "company_name" in c
@@ -159,18 +180,18 @@ def test_get_companies():
         assert "base_currency" in c
 
 def test_get_company_detail():
-    response = client.get("/api/companies/uk-online-retailer")
+    response = client.get("/api/companies/isolation-fixture")
     assert response.status_code == 200
     data = response.json()
-    assert data["company_id"] == "uk-online-retailer"
-    assert data["industry"] == "All-Occasion Gifts & Retail"
+    assert data["company_id"] == "isolation-fixture"
+    assert data["industry"] == "Test Retail"
     assert "live_kpis" in data
     assert data["live_kpis"]["total_revenue"] > 0
 
 def test_company_data_isolation():
-    """Verify that Google Merchandise Store and UK Online Retailer return isolated, distinct metrics."""
-    res1 = client.get("/api/companies/google-merchandise-store/kpis")
-    res2 = client.get("/api/companies/uk-online-retailer/kpis")
+    """Verify that two uploaded test datasets return isolated metrics."""
+    res1 = client.get("/api/companies/report-fixture/kpis")
+    res2 = client.get("/api/companies/isolation-fixture/kpis")
     assert res1.status_code == 200
     assert res2.status_code == 200
     kpis1 = res1.json()
@@ -181,7 +202,7 @@ def test_company_data_isolation():
 
 def test_company_pii_masking():
     """Verify that customer names and emails are masked to protect PII on public dashboards."""
-    response = client.get("/api/companies/google-merchandise-store/customers?page=1&page_size=10")
+    response = client.get("/api/companies/report-fixture/customers?page=1&page_size=10")
     assert response.status_code == 200
     data = response.json()
     assert len(data["customers"]) > 0
@@ -190,7 +211,7 @@ def test_company_pii_masking():
         assert "***@" in cust["email"] or "@" in cust["email"]
 
 def test_get_filters():
-    response = client.get("/api/companies/google-merchandise-store/filters")
+    response = client.get("/api/companies/report-fixture/filters")
     assert response.status_code == 200
     data = response.json()
     assert "categories" in data
@@ -200,7 +221,7 @@ def test_get_filters():
     assert len(data["categories"]) > 0
 
 def test_get_kpis():
-    response = client.get("/api/companies/google-merchandise-store/kpis")
+    response = client.get("/api/companies/report-fixture/kpis")
     assert response.status_code == 200
     data = response.json()
     assert "total_revenue" in data
@@ -208,7 +229,7 @@ def test_get_kpis():
     assert data["total_revenue"] > 0
 
 def test_get_revenue_trend():
-    response = client.get("/api/companies/google-merchandise-store/revenue/trend")
+    response = client.get("/api/companies/report-fixture/revenue/trend")
     assert response.status_code == 200
     data = response.json()
     assert isinstance(data, list)
@@ -217,7 +238,7 @@ def test_get_revenue_trend():
     assert "month" in data[0]
 
 def test_get_revenue_by_category():
-    response = client.get("/api/companies/google-merchandise-store/revenue/by-category")
+    response = client.get("/api/companies/report-fixture/revenue/by-category")
     assert response.status_code == 200
     data = response.json()
     assert isinstance(data, list)
@@ -225,7 +246,7 @@ def test_get_revenue_by_category():
     assert "category" in data[0]
 
 def test_get_revenue_by_region():
-    response = client.get("/api/companies/google-merchandise-store/revenue/by-region")
+    response = client.get("/api/companies/report-fixture/revenue/by-region")
     assert response.status_code == 200
     data = response.json()
     assert isinstance(data, list)
@@ -233,21 +254,21 @@ def test_get_revenue_by_region():
     assert "region" in data[0]
 
 def test_get_top_products():
-    response = client.get("/api/companies/google-merchandise-store/revenue/top-products?limit=5")
+    response = client.get("/api/companies/report-fixture/revenue/top-products?limit=5")
     assert response.status_code == 200
     data = response.json()
     assert isinstance(data, list)
     assert len(data) <= 5
 
 def test_get_customer_kpis():
-    response = client.get("/api/companies/google-merchandise-store/customers/kpis")
+    response = client.get("/api/companies/report-fixture/customers/kpis")
     assert response.status_code == 200
     data = response.json()
     assert "total_customers" in data
     assert "repeat_purchase_rate" in data
 
 def test_get_customer_segments():
-    response = client.get("/api/companies/google-merchandise-store/customers/segments")
+    response = client.get("/api/companies/report-fixture/customers/segments")
     assert response.status_code == 200
     data = response.json()
     assert isinstance(data, list)
@@ -255,33 +276,33 @@ def test_get_customer_segments():
     assert "segment" in data[0]
 
 def test_get_churn_analytics():
-    response = client.get("/api/companies/google-merchandise-store/customers/churn")
+    response = client.get("/api/companies/report-fixture/customers/churn")
     assert response.status_code == 200
     data = response.json()
     assert "distribution" in data
 
 def test_get_product_kpis():
-    response = client.get("/api/companies/google-merchandise-store/products/kpis")
+    response = client.get("/api/companies/report-fixture/products/kpis")
     assert response.status_code == 200
     data = response.json()
     assert "total_products" in data
 
 def test_get_product_performance():
-    response = client.get("/api/companies/google-merchandise-store/products/performance")
+    response = client.get("/api/companies/report-fixture/products/performance")
     assert response.status_code == 200
     data = response.json()
     assert "category_performance" in data
     assert "top_by_revenue" in data
 
 def test_get_products_table():
-    response = client.get("/api/companies/google-merchandise-store/products?page=1&page_size=10")
+    response = client.get("/api/companies/report-fixture/products?page=1&page_size=10")
     assert response.status_code == 200
     data = response.json()
     assert "products" in data
     assert len(data["products"]) > 0
 
 def test_get_forecast():
-    response = client.get("/api/companies/google-merchandise-store/forecast?horizon=6")
+    response = client.get("/api/companies/report-fixture/forecast?horizon=6")
     assert response.status_code == 200
     data = response.json()
     assert "historical" in data
@@ -289,32 +310,29 @@ def test_get_forecast():
     assert len(data["forecast"]) == 6
 
 def test_get_cohorts():
-    response = client.get("/api/companies/google-merchandise-store/cohorts")
+    response = client.get("/api/companies/report-fixture/cohorts")
     assert response.status_code == 200
     data = response.json()
     assert "cohorts" in data
     assert len(data["cohorts"]) > 0
 
 def test_get_marketing():
-    response = client.get("/api/companies/google-merchandise-store/marketing")
+    response = client.get("/api/companies/report-fixture/marketing")
     assert response.status_code == 200
     data = response.json()
     assert "kpis" in data
     assert "channels" in data
 
 def test_get_insights():
-    response = client.get("/api/companies/google-merchandise-store/insights")
+    response = client.get("/api/companies/report-fixture/insights")
     assert response.status_code == 200
     data = response.json()
     assert isinstance(data, list)
-    assert len(data) >= 2
-    assert "title" in data[0]
-    assert "recommendation" in data[0]
+    assert data
+    assert all('title' in item and 'recommendation' in item for item in data)
+    assert all('expected_impact' not in item for item in data)
 
 def test_dataset_management_lifecycle():
-    import shutil, os, json
-    from backend.analytics_engine import manager
-
     # 1. Create company profile
     create_res = client.post("/api/companies", json={
         "company_name": "Lifecycle Demo Corp",
@@ -368,14 +386,3 @@ def test_dataset_management_lifecycle():
     assert kpi_after.status_code == 200
     assert kpi_after.json()["has_dataset"] is False
     assert kpi_after.json()["total_orders"] == 0
-
-    # Cleanup company
-    if "lifecycle-demo" in manager.companies_meta:
-        del manager.companies_meta["lifecycle-demo"]
-        if "lifecycle-demo" in manager.engines:
-            del manager.engines["lifecycle-demo"]
-        with open(manager.companies_file, "w", encoding="utf-8") as f:
-            json.dump(list(manager.companies_meta.values()), f, indent=2)
-    test_dir = os.path.join(manager.companies_data_dir, "lifecycle-demo")
-    if os.path.exists(test_dir):
-        shutil.rmtree(test_dir, ignore_errors=True)
