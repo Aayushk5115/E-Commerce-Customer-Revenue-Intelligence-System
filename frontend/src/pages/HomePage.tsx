@@ -5,17 +5,11 @@ import {
   TrendingUp,
   ArrowRight,
   Database,
-  Users,
-  ShoppingBag,
   Coins,
   ShieldCheck,
   Search,
-  Sparkles,
-  Layers,
   FileSpreadsheet,
-  AlertTriangle,
   RefreshCw,
-  Zap,
   Info,
 } from 'lucide-react';
 import { fetchCompaniesCatalog } from '../services/api';
@@ -25,6 +19,155 @@ import { DataSourceModal } from '../components/common/DataSourceModal';
 import { ViewDatasetModal } from '../components/common/ViewDatasetModal';
 import { RemoveDatasetDialog } from '../components/common/RemoveDatasetDialog';
 import type { CompanyMetadata } from '../types';
+
+type RetailSummary = {
+  sourceRows: number;
+  includedRows: number;
+  from: string;
+  through: string;
+  orders: number;
+  customers: number;
+  sha256: string;
+  months: { month: string; sales: number; credits: number }[];
+};
+
+const onlineRetail: RetailSummary | null = {
+  "sourceRows": 541909,
+  "includedRows": 539392,
+  "from": "2010-12-01",
+  "through": "2011-12-09",
+  "orders": 19960,
+  "customers": 4338,
+  "sha256": "a2f79bbdd4463df6db8a3f5a50b9c980ae8f645a370bf5e2c0d6097f9e817b05",
+  "months": [
+    {
+      "month": "2010-12",
+      "sales": 82374614,
+      "credits": 7478912
+    },
+    {
+      "month": "2011-01",
+      "sales": 69136456,
+      "credits": 13136430
+    },
+    {
+      "month": "2011-02",
+      "sales": 52363189,
+      "credits": 2556924
+    },
+    {
+      "month": "2011-03",
+      "sales": 71763936,
+      "credits": 3437228
+    },
+    {
+      "month": "2011-04",
+      "sales": 53780862,
+      "credits": 4460150
+    },
+    {
+      "month": "2011-05",
+      "sales": 77053602,
+      "credits": 4720251
+    },
+    {
+      "month": "2011-06",
+      "sales": 76173990,
+      "credits": 7061678
+    },
+    {
+      "month": "2011-07",
+      "sales": 71922119,
+      "credits": 3792108
+    },
+    {
+      "month": "2011-08",
+      "sales": 75913838,
+      "credits": 5433375
+    },
+    {
+      "month": "2011-09",
+      "sales": 105859017,
+      "credits": 3890255
+    },
+    {
+      "month": "2011-10",
+      "sales": 115497930,
+      "credits": 8427463
+    },
+    {
+      "month": "2011-11",
+      "sales": 150949633,
+      "credits": 4774008
+    },
+    {
+      "month": "2011-12",
+      "sales": 63879268,
+      "credits": 20512467
+    }
+  ]
+};
+const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
+const wholeNumber = new Intl.NumberFormat('en-GB');
+const monthLabel = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+function PublicRetailDashboard({ summary }: { summary: RetailSummary }) {
+  const sales = summary.months.reduce((total, month) => total + month.sales, 0);
+  const credits = summary.months.reduce((total, month) => total + month.credits, 0);
+  const maximumSales = Math.max(1, ...summary.months.map((month) => month.sales));
+  const metrics = [
+    { label: 'Gross sales', value: pounds.format(sales / 100) },
+    { label: 'Credits and cancellations', value: pounds.format(credits / 100) },
+    { label: 'Net sales', value: pounds.format((sales - credits) / 100) },
+    { label: 'Sales invoices', value: wholeNumber.format(summary.orders) },
+    { label: 'Identified customers', value: wholeNumber.format(summary.customers) },
+  ];
+
+  return (
+    <section id="public-retail" className="scroll-mt-24 space-y-5 py-8" aria-labelledby="retail-title">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold text-sky-300">UCI Machine Learning Repository</p>
+          <h2 id="retail-title" className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">UK Online Retailer</h2>
+          <p className="mt-1 text-sm text-slate-300">{summary.from} to {summary.through} · {wholeNumber.format(summary.sourceRows)} source rows · GBP</p>
+        </div>
+        <a className="rounded-md border border-slate-600 px-4 py-2 text-sm font-semibold text-sky-200 hover:bg-slate-800" href="https://doi.org/10.24432/C5BW33">View source dataset</a>
+      </div>
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {metrics.map(({ label, value }) => (
+          <div key={label} className={label === 'Net sales' ? 'rounded-xl border border-sky-600 bg-sky-950 p-4' : 'rounded-xl border border-slate-700 bg-slate-900 p-4'}>
+            <dt className="text-sm text-slate-300">{label}</dt>
+            <dd className="mt-2 text-2xl font-semibold tracking-tight text-white tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="rounded-xl border border-slate-700 bg-slate-900 p-4 sm:p-6">
+        <h3 className="text-lg font-semibold text-white">Monthly gross sales</h3>
+        <p className="mt-1 text-sm text-slate-300">December 2011 covers only the first nine days.</p>
+        <ul className="mt-5 space-y-3" aria-label="Monthly gross sales values">
+          {summary.months.map(({ month, sales: monthlySales }) => (
+            <li key={month} className="grid grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-3 text-sm">
+              <time dateTime={month} className="text-slate-300">{monthLabel.format(new Date(month + '-01T00:00:00Z'))}</time>
+              <div className="h-2 rounded-full bg-slate-800" aria-hidden="true">
+                <div className="h-2 rounded-full bg-sky-400" style={{ width: `${monthlySales / maximumSales * 100}%` }} />
+              </div>
+              <span className="min-w-24 text-right font-medium text-white tabular-nums">{pounds.format(monthlySales / 100)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <details className="rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm text-slate-300 sm:p-5">
+        <summary className="cursor-pointer font-semibold text-white">Data source and metric definitions</summary>
+        <div className="mt-3 space-y-2">
+          <p>Chen, D. (2015). Online Retail. UCI Machine Learning Repository. <a className="text-sky-300 underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The dashboard aggregates the original transaction export.</p>
+          <p>{wholeNumber.format(summary.includedRows)} lines have a nonzero quantity and a positive unit price. Gross sales sum quantity × price on positive, noncancelled lines. Credits sum the absolute value of negative-quantity or cancelled lines. Net sales subtract credits from gross sales.</p>
+          <p>Invoice and customer counts use distinct IDs on gross sales lines. Blank customer IDs are excluded from the customer count. The source has no cost data, so profit is unavailable.</p>
+          <p className="break-all">Source CSV SHA-256: {summary.sha256}</p>
+        </div>
+      </details>
+    </section>
+  );
+}
 
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
@@ -78,7 +221,10 @@ export const HomePage: React.FC = () => {
     });
   };
 
-  const safeCompanies = Array.isArray(companies) ? companies : [];
+  const safeCompanies = companies.filter((company) =>
+    company && !company.is_synthetic &&
+    ['User Uploaded Dataset', 'No Dataset'].includes(company.dataset_source)
+  );
 
   const industries = ['All', ...Array.from(new Set(safeCompanies.map((c) => c?.industry).filter(Boolean)))];
 
@@ -144,157 +290,42 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 selection:bg-blue-600 selection:text-white font-sans">
-      {/* Background Glows */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[1000px] h-[500px] bg-gradient-to-b from-blue-600/15 via-indigo-600/10 to-transparent blur-3xl rounded-full" />
-        <div className="absolute top-1/3 -left-40 w-96 h-96 bg-purple-600/10 blur-3xl rounded-full" />
-        <div className="absolute bottom-10 -right-40 w-96 h-96 bg-blue-500/10 blur-3xl rounded-full" />
-      </div>
-
-      {/* Navigation Header */}
-      <header className="relative z-10 border-b border-slate-800/80 bg-slate-950/70 backdrop-blur-xl sticky top-0">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/25">
-              <TrendingUp className="text-white" size={20} />
-            </div>
-            <div>
-              <h1 className="text-sm font-bold text-white tracking-tight flex items-center gap-2">
-                <span>E-Commerce Intelligence</span>
-                <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                  Enterprise
-                </span>
-              </h1>
-              <p className="text-[11px] text-slate-400">Public & Enterprise Multi-Company Analytics Platform</p>
-            </div>
-          </div>
-
-          <div className="flex items-center space-x-3">
-            <button
-              onClick={() => setIsAddModalOpen(true)}
-              className="inline-flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-500/20 transition-all cursor-pointer"
-            >
-              <FileSpreadsheet size={14} />
-              <span>+ Add Company Data</span>
-            </button>
-          </div>
+      <header className="border-b border-slate-800">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
+          <a href="/" className="inline-flex items-center gap-2 font-semibold text-white">
+            <TrendingUp size={20} className="text-sky-400" aria-hidden="true" /> E-Commerce Intelligence
+          </a>
+          <button type="button" onClick={() => setIsAddModalOpen(true)} className="inline-flex items-center gap-2 rounded-md border border-slate-600 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+            <FileSpreadsheet size={16} aria-hidden="true" /> Add company data
+          </button>
         </div>
       </header>
-
-      {/* Main Container */}
-      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Hero Section */}
-        <section className="pt-12 pb-8 text-center max-w-3xl mx-auto">
-          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-blue-950/80 border border-blue-800/80 text-blue-400 text-xs font-semibold mb-6 shadow-inner">
-            <ShieldCheck size={14} className="text-emerald-400" />
-            <span>100% Real Public Datasets • Zero Fabricated Numbers • Transparent Methodology</span>
-          </div>
-
-          <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight">
-            E-Commerce Customer &{' '}
-            <span className="bg-gradient-to-r from-blue-400 via-indigo-300 to-purple-400 bg-clip-text text-transparent">
-              Revenue Intelligence
-            </span>
-          </h1>
-
-          <p className="mt-5 text-base sm:text-lg text-slate-400 max-w-2xl mx-auto leading-relaxed">
-            Analyze real-world ecommerce transaction datasets from Google Analytics, UCI Machine Learning, and Olist. Explore RFM segmentation, customer lifetime metrics, and ARIMA revenue forecasting.
-          </p>
-
-          {/* Hero CTAs */}
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <a
-              href="#companies"
-              className="w-full sm:w-auto inline-flex items-center justify-center space-x-2 px-6 py-3 rounded-xl text-sm font-bold bg-white hover:bg-slate-100 text-slate-900 shadow-xl transition-all cursor-pointer"
-            >
-              <span>Explore Company Analytics</span>
-              <ArrowRight size={16} />
-            </a>
-
-            <button
-              onClick={() => setIsAddModalOpen(true)}
-              className="w-full sm:w-auto inline-flex items-center justify-center space-x-2 px-6 py-3 rounded-xl text-sm font-bold bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/40 shadow-lg shadow-blue-600/10 transition-all cursor-pointer"
-            >
-              <FileSpreadsheet size={16} />
-              <span>+ Add Company Data (CSV / Excel)</span>
-            </button>
-          </div>
-
-          {/* Value Badges */}
-          <div className="mt-12 grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl mx-auto text-left">
-            <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800/80 backdrop-blur-md">
-              <div className="flex items-center space-x-2 text-xs font-bold text-slate-200 mb-1">
-                <Users size={14} className="text-blue-400" />
-                <span>RFM Segmentation</span>
-              </div>
-              <p className="text-[11px] text-slate-400">Authentic customer behavior clusters</p>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800/80 backdrop-blur-md">
-              <div className="flex items-center space-x-2 text-xs font-bold text-slate-200 mb-1">
-                <TrendingUp size={14} className="text-emerald-400" />
-                <span>ARIMA Forecast</span>
-              </div>
-              <p className="text-[11px] text-slate-400">Time-series 95% confidence bands</p>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800/80 backdrop-blur-md">
-              <div className="flex items-center space-x-2 text-xs font-bold text-slate-200 mb-1">
-                <Zap size={14} className="text-amber-400" />
-                <span>Funnel & Conversion</span>
-              </div>
-              <p className="text-[11px] text-slate-400">GA4 ecommerce multi-step funnel</p>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800/80 backdrop-blur-md">
-              <div className="flex items-center space-x-2 text-xs font-bold text-slate-200 mb-1">
-                <Coins size={14} className="text-purple-400" />
-                <span>USD, INR, GBP, BRL</span>
-              </div>
-              <p className="text-[11px] text-slate-400">Multi-currency exchange engine</p>
-            </div>
+      <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <section className="mt-6 rounded-2xl border border-slate-700 bg-linear-to-br from-slate-900 to-sky-950 px-5 py-8 sm:px-9 sm:py-10">
+          <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-white sm:text-5xl">Customer &amp; revenue intelligence</h1>
+          <p className="mt-3 max-w-xl text-base text-slate-300">Explore actual retail transactions or analyze a company dataset you provide.</p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            {onlineRetail && <a href="#public-retail" className="inline-flex items-center gap-2 rounded-md bg-sky-300 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-sky-200">Explore public data <ArrowRight size={16} aria-hidden="true" /></a>}
+            <a href="#companies" className="rounded-md border border-slate-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">Company datasets</a>
           </div>
         </section>
 
-        {/* Section Divider & Heading */}
-        <section id="companies" className="pt-6 pb-12">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+        {onlineRetail && <PublicRetailDashboard summary={onlineRetail} />}
+
+        <section id="companies" className="scroll-mt-6 border-t border-slate-800 py-8" aria-labelledby="companies-title">
+          <div className="mb-5 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
-              <div className="flex items-center gap-2 text-blue-400 text-xs font-bold uppercase tracking-wider mb-1">
-                <Building2 size={16} />
-                <span>Company Analytics Catalog</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-                Select a Company Dashboard
-              </h2>
-              <p className="text-sm text-slate-400 mt-1">
-                Explore real company datasets or add a new custom enterprise dataset.
-              </p>
+              <h2 id="companies-title" className="text-2xl font-semibold tracking-tight text-white">Company datasets</h2>
+              <p className="mt-1 text-sm text-slate-300">Upload transactions from your company. Uploaded sources are user-provided and independently unverified.</p>
             </div>
-
-            {/* Search and Add Button */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <div className="relative min-w-[240px]">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Search companies, datasets, or sectors..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 text-xs rounded-xl bg-slate-900 border border-slate-800 text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                />
-              </div>
-
-              <button
-                onClick={() => setIsAddModalOpen(true)}
-                className="inline-flex items-center justify-center space-x-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-md transition-all cursor-pointer shrink-0"
-              >
-                <FileSpreadsheet size={14} />
-                <span>+ Add Company Data</span>
-              </button>
-            </div>
+            {safeCompanies.length > 0 && (
+              <label className="relative block w-full md:w-72">
+                <span className="sr-only">Search company datasets</span>
+                <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 text-slate-400" />
+                <input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search company datasets" className="w-full rounded-md border border-slate-600 bg-slate-900 py-2.5 pl-9 pr-3 text-sm text-white" />
+              </label>
+            )}
           </div>
-
           {/* Industry Filter Tabs */}
           <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-6 no-scrollbar">
             {industries.map((ind) => (
@@ -343,7 +374,7 @@ export const HomePage: React.FC = () => {
                 return (
                   <div
                     key={company.company_id}
-                    className="group relative rounded-2xl bg-slate-900/70 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 transition-all duration-300 p-6 flex flex-col justify-between shadow-lg hover:shadow-2xl hover:shadow-blue-500/10 backdrop-blur-md"
+                    className="group relative rounded-2xl bg-slate-900 border border-slate-700 hover:border-sky-700 transition-colors p-6 flex flex-col justify-between shadow-lg hover:shadow-2xl hover:shadow-blue-500/10 backdrop-blur-md"
                   >
                     {/* Top Card Section */}
                     <div>
@@ -410,19 +441,19 @@ export const HomePage: React.FC = () => {
                       <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-slate-950/80 border border-slate-800/80 mb-4 text-center">
                         <div>
                           <span className="text-[10px] uppercase font-bold text-slate-500 block">Revenue</span>
-                          <span className="text-xs font-bold text-slate-200">
+                          <span className="text-base font-semibold text-white tabular-nums">
                             {hasDataset ? formatCurrency(company.total_revenue, baseCurr) : '—'}
                           </span>
                         </div>
                         <div>
                           <span className="text-[10px] uppercase font-bold text-slate-500 block">Orders</span>
-                          <span className="text-xs font-bold text-slate-200">
+                          <span className="text-base font-semibold text-white tabular-nums">
                             {hasDataset ? formatNumber(company.total_orders) : '0'}
                           </span>
                         </div>
                         <div>
                           <span className="text-[10px] uppercase font-bold text-slate-500 block">Customers</span>
-                          <span className="text-xs font-bold text-slate-200">
+                          <span className="text-base font-semibold text-white tabular-nums">
                             {hasDataset ? formatNumber(company.total_customers) : '0'}
                           </span>
                         </div>
@@ -440,7 +471,7 @@ export const HomePage: React.FC = () => {
                           onClick={() => navigate(`/company/${company.company_id}`)}
                           className="flex-1 px-3 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 transition-all flex items-center justify-center space-x-1.5 shadow-md shadow-blue-600/20 cursor-pointer"
                         >
-                          <span>Explore</span>
+                          <span>Open dashboard</span>
                           <ArrowRight size={14} />
                         </button>
                       </div>
@@ -454,10 +485,10 @@ export const HomePage: React.FC = () => {
           {/* Empty Search State */}
           {!loading && !error && filteredCompanies.length === 0 && (
             <div className="py-16 text-center">
-              <Building2 size={40} className="text-slate-600 mx-auto mb-3" />
+              <Building2 aria-hidden="true" size={40} className="text-slate-600 mx-auto mb-3" />
               <h3 className="text-base font-bold text-slate-300">No companies found</h3>
               <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                No company matched "{searchQuery}". Try a different keyword or add a new company dataset.
+                {safeCompanies.length ? 'Try a different search or industry filter.' : 'Company datasets you add will appear here.'}
               </p>
               <button
                 onClick={() => setIsAddModalOpen(true)}
@@ -474,7 +505,7 @@ export const HomePage: React.FC = () => {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center space-x-2">
               <ShieldCheck size={16} className="text-emerald-500" />
-              <span>Multi-Tenant Query Isolation • Transparent Dataset Provenance • Zero Fabricated Numbers</span>
+              <span>Source and methodology are listed with each dataset.</span>
             </div>
             <div>
               <span>E-Commerce Customer & Revenue Intelligence System v3.3</span>

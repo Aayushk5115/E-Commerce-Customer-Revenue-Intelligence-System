@@ -1551,8 +1551,8 @@ class CompanyAnalyticsEngine:
                 "description": f"Repeat purchase rate stands at {cust_kpis['repeat_purchase_rate']*100:.1f}%. High volume of single-order customers represents significant uncaptured LTV.",
                 "why_it_matters": f"Repeat purchase rate stands at {cust_kpis['repeat_purchase_rate']*100:.1f}%. High volume of single-order customers represents significant uncaptured LTV.",
                 "recommendation": "Launch automated 30-day post-purchase replenishment and targeted loyalty incentives.",
-                "estimated_impact": "+$180,000 Annualized LTV",
-                "expected_impact": "+$180,000 Annualized LTV",
+
+
                 "metric_context": f"Current: {cust_kpis['repeat_purchase_rate']*100:.1f}% | Target: 35.0%"
             })
         else:
@@ -1566,8 +1566,8 @@ class CompanyAnalyticsEngine:
                 "description": f"Repeat purchase rate is healthy at {cust_kpis['repeat_purchase_rate']*100:.1f}%, indicating strong brand affinity and satisfaction.",
                 "why_it_matters": f"Repeat purchase rate is healthy at {cust_kpis['repeat_purchase_rate']*100:.1f}%, indicating strong brand affinity and satisfaction.",
                 "recommendation": "Introduce a VIP tier with exclusive perks to increase AOV on 3rd+ purchases.",
-                "estimated_impact": "+12% AOV on VIP segment",
-                "expected_impact": "+12% AOV on VIP segment",
+
+
                 "metric_context": f"Active: {cust_kpis['repeat_customers']:,} Repeat Buyers"
             })
 
@@ -1583,8 +1583,8 @@ class CompanyAnalyticsEngine:
                 "description": f"{cust_kpis['high_risk_customers']:,} customers identified with >70% churn risk, representing ${cust_kpis['revenue_at_risk']:,.0f} in historical value.",
                 "why_it_matters": f"{cust_kpis['high_risk_customers']:,} customers identified with >70% churn risk, representing ${cust_kpis['revenue_at_risk']:,.0f} in historical value.",
                 "recommendation": "Trigger automated win-back SMS/email sequences with dynamic discount codes for dormant VIPs.",
-                "estimated_impact": f"Recover ~${cust_kpis['revenue_at_risk']*0.22:,.0f} in At-Risk Revenue",
-                "expected_impact": f"Recover ~${cust_kpis['revenue_at_risk']*0.22:,.0f} in At-Risk Revenue",
+
+
                 "metric_context": f"{cust_kpis['churn_rate']*100:.1f}% Customer Base in High Risk"
             })
 
@@ -1604,8 +1604,8 @@ class CompanyAnalyticsEngine:
                 "description": f"{best_chan} delivers {best_roas}x ROAS vs {worst_chan} at only {worst_roas}x ROAS.",
                 "why_it_matters": f"{best_chan} delivers {best_roas}x ROAS vs {worst_chan} at only {worst_roas}x ROAS.",
                 "recommendation": f"Shift 25% of {worst_chan} ad spend into {best_chan} campaign scaling.",
-                "estimated_impact": "+18.5% Blended ROAS Improvement",
-                "expected_impact": "+18.5% Blended ROAS Improvement",
+
+
                 "metric_context": f"Top Channel ROAS: {best_roas}x"
             })
 
@@ -1621,8 +1621,8 @@ class CompanyAnalyticsEngine:
                 "description": f"Blended return rate of {prod_kpis['avg_return_rate']*100:.1f}% erodes net margin and inflates reverse logistics costs.",
                 "why_it_matters": f"Blended return rate of {prod_kpis['avg_return_rate']*100:.1f}% erodes net margin and inflates reverse logistics costs.",
                 "recommendation": "Audit top 5 returned SKUs for sizing inaccuracies, fabric complaints, or defective batches.",
-                "estimated_impact": "+1.8% Gross Margin Recovery",
-                "expected_impact": "+1.8% Gross Margin Recovery",
+
+
                 "metric_context": f"Current Return Rate: {prod_kpis['avg_return_rate']*100:.1f}%"
             })
 
@@ -1661,46 +1661,25 @@ class MultiCompanyAnalyticsManager:
             try:
                 with open(self.companies_file, "r", encoding="utf-8") as f:
                     companies_list = json.load(f)
-                    for c in companies_list:
-                        self.companies_meta[c["company_id"]] = c
+                    for company in companies_list:
+                        if (company.get("is_synthetic") is False
+                                and company.get("dataset_source") in {"User Uploaded Dataset", "No Dataset"}):
+                            self.companies_meta[company["company_id"]] = company
             except Exception as e:
                 print(f"[MultiCompanyAnalyticsManager] Error loading companies.json: {e}")
         
-        # Fallback if companies.json is missing or empty
-        if not self.companies_meta:
-            self.companies_meta["company-1"] = {
-                "company_id": "company-1",
-                "company_name": "Company 1 (OmniStore Retail)",
-                "company_slug": "company-1",
-                "logo_badge": "🛍️",
-                "brand_color": "#3b82f6",
-                "industry": "Multi-Category Retail",
-                "description": "Flagship omnichannel retail benchmark dataset.",
-                "dataset_source": "Synthetic Benchmark Dataset",
-                "dataset_status": "Active (Benchmark)",
-                "is_synthetic": True,
-                "supported_modules": ["executive", "customers", "products", "marketing", "forecast", "insights"]
-            }
-
     def list_companies(self) -> List[Dict[str, Any]]:
         result = []
         for cid, meta in self.companies_meta.items():
-            # Get quick live overview numbers from engine if available
-            try:
-                eng = self.get_engine(cid)
-                kpi = eng.calculate_kpis()
-                total_rev = kpi.get("total_revenue", meta.get("total_revenue", 0))
-                total_orders = kpi.get("total_orders", meta.get("total_orders", 0))
-                total_cust = kpi.get("total_customers", meta.get("total_customers", 0))
-            except Exception:
-                total_rev = meta.get("total_revenue", 0)
-                total_orders = meta.get("total_orders", 0)
-                total_cust = meta.get("total_customers", 0)
-
             c_info = dict(meta)
-            c_info["total_revenue"] = total_rev
-            c_info["total_orders"] = total_orders
-            c_info["total_customers"] = total_cust
+            try:
+                engine = self.get_engine(cid)
+                metrics = engine.calculate_kpis() if engine.has_dataset else {}
+            except Exception as error:
+                print(f"[Analytics] Could not compute catalog metrics for {cid}: {error}")
+                metrics = {}
+            for field in ("total_revenue", "total_orders", "total_customers"):
+                c_info[field] = metrics.get(field)
             result.append(c_info)
         return result
 
@@ -1769,6 +1748,8 @@ class MultiCompanyAnalyticsManager:
             base_currency = "INR"
 
         comp_dir = os.path.join(self.companies_data_dir, company_id)
+        if os.path.exists(comp_dir) and company_id not in self.companies_meta:
+            raise ValueError("This company identifier is reserved. Choose a different company slug.")
         os.makedirs(comp_dir, exist_ok=True)
 
         if raw_df is not None and not raw_df.empty:
@@ -1952,40 +1933,22 @@ class MultiCompanyAnalyticsManager:
         for k, v in self.companies_meta.items():
             if k == cid or v.get("company_slug") == cid or k.replace("-", "_") == cid:
                 return v
-        # Graceful fallback for legacy/placeholder company ID
-        if cid in ("company-1", "default", "demo") and self.companies_meta:
-            first_key = list(self.companies_meta.keys())[0]
-            return self.companies_meta[first_key]
         return None
 
     def get_engine(self, company_id: str = "company-1") -> CompanyAnalyticsEngine:
-        cid = company_id.lower().replace("_", "-")
-        
-        matched_id = None
-        for k, v in self.companies_meta.items():
-            if k == cid or v.get("company_slug") == cid or k.replace("-", "_") == cid:
-                matched_id = k
-                break
-                
-        if not matched_id:
-            if cid in ("company-1", "default", "demo") and self.companies_meta:
-                matched_id = list(self.companies_meta.keys())[0]
-            else:
-                matched_id = list(self.companies_meta.keys())[0] if self.companies_meta else "company-1"
+        meta = self.get_company_meta(company_id)
+        if meta is None:
+            raise UnknownCompanyError(f"Company '{company_id}' was not found.")
 
+        matched_id = meta["company_id"]
         if matched_id not in self.engines:
             comp_path = os.path.join(self.companies_data_dir, matched_id)
-            if not os.path.exists(comp_path):
-                comp_path = os.path.join(self.base_dir, "data")
-                
             self.engines[matched_id] = CompanyAnalyticsEngine(matched_id, comp_path)
-
         return self.engines[matched_id]
 
-    def get_default_engine(self) -> CompanyAnalyticsEngine:
-        first_id = list(self.companies_meta.keys())[0] if self.companies_meta else "company-1"
-        return self.get_engine(first_id)
 
-# Singleton Exports
+class UnknownCompanyError(LookupError):
+    pass
+
+
 manager = MultiCompanyAnalyticsManager()
-engine = manager.get_default_engine()
