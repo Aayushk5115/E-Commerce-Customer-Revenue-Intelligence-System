@@ -7,13 +7,10 @@ import {
   Calendar,
   Layers,
   Database,
-  ShieldCheck,
   Trash2,
   Table,
   UploadCloud,
   Loader2,
-  TrendingUp,
-  Coins
 } from 'lucide-react';
 import { fetchDatasetProfile } from '../../services/api';
 import type { CompanyMetadata, DatasetProfileResponse } from '../../types';

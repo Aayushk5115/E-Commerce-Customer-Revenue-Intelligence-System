@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { UploadCloud, Database, Sparkles, ArrowRight, ShieldCheck } from 'lucide-react';
+import { UploadCloud, Database } from 'lucide-react';
 import { AddCompanyModal } from './AddCompanyModal';
 import type { CompanyMetadata } from '../../types';
 
